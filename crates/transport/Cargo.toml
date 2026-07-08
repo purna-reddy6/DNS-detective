@@ -17,6 +17,7 @@ async-trait = { workspace = true }
 dashmap = "6"
 bytes = { workspace = true }
 socket2 = { workspace = true }
+futures = "0.3"
 
 rustls = "0.23"
 tokio-rustls = "0.26"
@@ -37,3 +38,4 @@ core_affinity = "0.8"
 tokio = { workspace = true }
 rcgen = "0.13"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+smallvec = "1"
