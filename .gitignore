@@ -6,3 +6,4 @@ Cargo.lock.bak
 .DS_Store
 /deploy/**/*.local.yaml
 .claude/
+/deploy/certs/

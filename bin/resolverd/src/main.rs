@@ -1,8 +1,8 @@
 //! `resolverd`: the recursive DNS resolver daemon.
 //!
-//! Wires up the async UDP/TCP transport engine (Phase 2) with the real
-//! recursive resolution state machine (Phase 3) backed by the concurrent
-//! 2Q cache (Phase 5).
+//! Wires up the async transport engine (UDP/TCP from Phase 2, DoT/DoH/DoQ
+//! from Phases 7-9) with the real recursive resolution state machine
+//! (Phase 3) backed by the concurrent 2Q cache (Phase 5).
 
 mod handler;
 
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use clap::Parser;
 use dns_cache::SegmentedCache;
 use dns_resolver::ResolverContext;
-use dns_transport::{tcp::serve_tcp, udp::serve_udp};
+use dns_transport::{doh, doq, dot, tcp::serve_tcp, udp::serve_udp};
 use handler::ResolverQueryHandler;
 use tokio::net::{TcpListener, UdpSocket};
 use tracing::info;
@@ -19,20 +19,35 @@ use tracing::info;
 #[derive(Parser, Debug)]
 #[command(name = "resolverd", about = "DNS Detective recursive resolver daemon")]
 struct Args {
-    /// Address to bind UDP and TCP listeners on.
+    /// Address to bind all listeners on.
     #[arg(long, default_value = "127.0.0.1")]
     bind: String,
 
-    /// Port for both UDP and TCP DNS service. Defaults to an unprivileged
-    /// port so this can run without root during development; production
-    /// deployment configs (deploy/) point this at 53.
+    /// Port for plain UDP and TCP DNS service. Unprivileged by default;
+    /// production deployment configs (deploy/) point this at 53.
     #[arg(long, default_value_t = 15353)]
     port: u16,
+
+    /// Enable DoT/DoH/DoQ using the given PEM certificate + key pair
+    /// (e.g. deploy/certs/dev.crt + deploy/certs/dev.key). If omitted,
+    /// only plain UDP/TCP are served.
+    #[arg(long)]
+    tls_cert: Option<String>,
+    #[arg(long)]
+    tls_key: Option<String>,
+
+    #[arg(long, default_value_t = 8853)]
+    dot_port: u16,
+    #[arg(long, default_value_t = 8443)]
+    doh_port: u16,
+    #[arg(long, default_value_t = 8854)]
+    doq_port: u16,
 }
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     tracing_subscriber::fmt::init();
+    dns_transport::ensure_crypto_provider();
     let args = Args::parse();
     let addr = format!("{}:{}", args.bind, args.port);
 
@@ -45,12 +60,48 @@ async fn main() -> std::io::Result<()> {
     let resolver_ctx = ResolverContext::new(cache);
     let handler: Arc<dyn dns_transport::QueryHandler> = Arc::new(ResolverQueryHandler { ctx: resolver_ctx });
 
-    let udp_task = tokio::spawn(serve_udp(udp_sock, handler.clone()));
-    let tcp_task = tokio::spawn(serve_tcp(tcp_listener, handler));
+    let mut tasks: Vec<tokio::task::JoinHandle<std::io::Result<()>>> = Vec::new();
+    tasks.push(tokio::spawn(serve_udp(udp_sock, handler.clone())));
+    tasks.push(tokio::spawn(serve_tcp(tcp_listener, handler.clone())));
 
-    tokio::select! {
-        res = udp_task => { res??; }
-        res = tcp_task => { res??; }
+    if let (Some(cert_path), Some(key_path)) = (&args.tls_cert, &args.tls_key) {
+        // DoT (Phase 7)
+        let dot_tls_config = dot::load_tls_config(cert_path, key_path).map_err(std::io::Error::other)?;
+        let dot_acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(dot_tls_config));
+        let dot_addr = format!("{}:{}", args.bind, args.dot_port);
+        let dot_listener = TcpListener::bind(&dot_addr).await?;
+        info!(addr = %dot_addr, "resolverd listening (DoT)");
+        tasks.push(tokio::spawn(dot::serve_dot(dot_listener, dot_acceptor, handler.clone())));
+
+        // DoH (Phase 8)
+        let doh_tls_config = dot::load_tls_config(cert_path, key_path).map_err(std::io::Error::other)?;
+        let doh_acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(doh_tls_config));
+        let doh_addr = format!("{}:{}", args.bind, args.doh_port);
+        let doh_listener = TcpListener::bind(&doh_addr).await?;
+        info!(addr = %doh_addr, "resolverd listening (DoH)");
+        tasks.push(tokio::spawn(doh::serve_doh_tls(doh_listener, doh_acceptor, handler.clone())));
+
+        // DoQ (Phase 9)
+        let cert_pem = std::fs::read(cert_path)?;
+        let key_pem = std::fs::read(key_path)?;
+        let certs: Vec<_> = rustls_pemfile::certs(&mut &cert_pem[..]).collect::<Result<_, _>>().map_err(std::io::Error::other)?;
+        let key = rustls_pemfile::private_key(&mut &key_pem[..])
+            .map_err(std::io::Error::other)?
+            .ok_or_else(|| std::io::Error::other("no private key found"))?;
+        let cert = certs.into_iter().next().ok_or_else(|| std::io::Error::other("no certificate found"))?;
+        let doq_server_config = doq::build_server_config(cert, key).map_err(std::io::Error::other)?;
+        let doq_addr: std::net::SocketAddr = format!("{}:{}", args.bind, args.doq_port).parse().map_err(std::io::Error::other)?;
+        let endpoint = quinn::Endpoint::server(doq_server_config, doq_addr)?;
+        info!(addr = %doq_addr, "resolverd listening (DoQ)");
+        let doq_handler = handler.clone();
+        tasks.push(tokio::spawn(async move {
+            doq::serve_doq(endpoint, doq_handler).await;
+            Ok(())
+        }));
+    }
+
+    for t in tasks {
+        t.await??;
     }
     Ok(())
 }
