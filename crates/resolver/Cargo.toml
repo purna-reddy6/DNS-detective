@@ -9,6 +9,7 @@ authors.workspace = true
 dns-wire = { workspace = true }
 dns-cache = { workspace = true }
 dns-dnssec = { workspace = true }
+dns-transport = { workspace = true }
 dns-config = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }

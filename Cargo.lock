@@ -584,6 +584,7 @@ dependencies = [
  "dns-cache",
  "dns-config",
  "dns-dnssec",
+ "dns-transport",
  "dns-wire",
  "futures",
  "rand 0.8.6",
@@ -1919,6 +1920,7 @@ dependencies = [
 name = "resolverd"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "clap",
  "dns-cache",
  "dns-config",

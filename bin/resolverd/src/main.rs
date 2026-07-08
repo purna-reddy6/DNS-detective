@@ -1,16 +1,18 @@
 //! `resolverd`: the recursive DNS resolver daemon.
 //!
-//! As of Phase 2, this wires up the async UDP/TCP transport engine with a
-//! temporary `StubHandler` so the transport layer itself can be verified
-//! end-to-end (`dig` against a running instance). The real recursive
-//! resolution engine (Phase 3) replaces `StubHandler` without touching
-//! this file's transport wiring.
+//! Wires up the async UDP/TCP transport engine (Phase 2) with the real
+//! recursive resolution state machine (Phase 3) backed by the concurrent
+//! 2Q cache (Phase 5).
 
-use std::net::Ipv4Addr;
+mod handler;
+
 use std::sync::Arc;
 
 use clap::Parser;
-use dns_transport::{tcp::serve_tcp, udp::serve_udp, QueryHandler, StubHandler};
+use dns_cache::SegmentedCache;
+use dns_resolver::ResolverContext;
+use dns_transport::{tcp::serve_tcp, udp::serve_udp};
+use handler::ResolverQueryHandler;
 use tokio::net::{TcpListener, UdpSocket};
 use tracing::info;
 
@@ -38,12 +40,10 @@ async fn main() -> std::io::Result<()> {
     let tcp_listener = TcpListener::bind(&addr).await?;
     info!(%addr, "resolverd listening (UDP + TCP)");
 
-    // Phase 2 placeholder: answers every A query with a fixed address so
-    // the transport engine can be verified before the real resolver
-    // (Phase 3) exists.
-    let handler: Arc<dyn QueryHandler> = Arc::new(StubHandler {
-        answer_ip: Ipv4Addr::new(127, 0, 0, 1),
-    });
+    let cache = Arc::new(SegmentedCache::new(16, 4096, 256 * 1024 * 1024));
+    cache.spawn_sweeper(std::time::Duration::from_secs(5));
+    let resolver_ctx = ResolverContext::new(cache);
+    let handler: Arc<dyn dns_transport::QueryHandler> = Arc::new(ResolverQueryHandler { ctx: resolver_ctx });
 
     let udp_task = tokio::spawn(serve_udp(udp_sock, handler.clone()));
     let tcp_task = tokio::spawn(serve_tcp(tcp_listener, handler));

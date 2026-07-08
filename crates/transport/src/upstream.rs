@@ -37,9 +37,14 @@ const EPHEMERAL_PORT_RANGE: std::ops::RangeInclusive<u16> = 49152..=65535;
 /// does) is what actually gives the ~16 bits of source-port entropy the
 /// blueprint calls for.
 async fn bind_random_ephemeral(bind_ip: &str) -> std::io::Result<UdpSocket> {
-    let mut rng = rand::thread_rng();
-    for _ in 0..8 {
-        let port: u16 = rng.gen_range(EPHEMERAL_PORT_RANGE);
+    // Pre-generate all candidate ports before any `.await`: `ThreadRng`'s
+    // `Drop` impl (it wraps an `Rc`) would otherwise keep it live across
+    // the loop's awaits under NLL, making this function's future `!Send`.
+    let candidate_ports: Vec<u16> = {
+        let mut rng = rand::thread_rng();
+        (0..8).map(|_| rng.gen_range(EPHEMERAL_PORT_RANGE)).collect()
+    };
+    for port in candidate_ports {
         if let Ok(sock) = UdpSocket::bind(format!("{bind_ip}:{port}")).await {
             return Ok(sock);
         }
@@ -60,15 +65,24 @@ impl UpstreamClient {
         opts: &QueryOptions,
         timeout_dur: Duration,
     ) -> Result<Vec<u8>, TransportError> {
-        let mut rng = rand::thread_rng();
-        let txid: u16 = rng.gen();
-
-        let mut qname_wire = Vec::new();
-        opts.qname.encode(&mut qname_wire);
-        let qname_wire = if opts.use_0x20 {
-            apply_0x20(&qname_wire, &mut rng)
-        } else {
-            qname_wire
+        // `rand::thread_rng()`'s `ThreadRng` wraps an `Rc`, which has a
+        // `Drop` impl -- NLL therefore keeps it live until its *lexical*
+        // scope ends (drop order must stay deterministic), not just until
+        // its last use. Scoping it to a block that closes before any
+        // `.await` below is what actually keeps this function's future
+        // `Send`, which callers that `tokio::spawn` it (parallel query
+        // racing, the prefetch background refresh) require.
+        let (txid, qname_wire) = {
+            let mut rng = rand::thread_rng();
+            let txid: u16 = rng.gen();
+            let mut encoded = Vec::new();
+            opts.qname.encode(&mut encoded);
+            let encoded = if opts.use_0x20 {
+                apply_0x20(&encoded, &mut rng)
+            } else {
+                encoded
+            };
+            (txid, encoded)
         };
 
         let has_edns = opts.edns_udp_payload.is_some();
