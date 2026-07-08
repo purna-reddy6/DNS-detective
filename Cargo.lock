@@ -638,6 +638,7 @@ name = "dns-wire"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "rand 0.8.6",
  "smallvec",
  "thiserror 2.0.18",
 ]

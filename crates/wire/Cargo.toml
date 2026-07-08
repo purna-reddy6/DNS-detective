@@ -8,6 +8,7 @@ authors.workspace = true
 [dependencies]
 thiserror = { workspace = true }
 smallvec = "1"
+rand = { workspace = true }
 
 [dev-dependencies]
 proptest = "1"
