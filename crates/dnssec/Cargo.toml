@@ -1,0 +1,21 @@
+[package]
+name = "dns-dnssec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+dns-wire = { workspace = true }
+dns-config = { workspace = true }
+thiserror = { workspace = true }
+async-trait = "0.1"
+ring = "0.17"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+sha1 = "0.10"
+sha2 = "0.10"
+data-encoding = "2"
+rand = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

@@ -1,0 +1,24 @@
+[package]
+name = "dns-zonedb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+dns-wire = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+arc-swap = "1"
+hmac = "0.12"
+sha2 = "0.10"
+data-encoding = "2"
+sled = { version = "0.34", optional = true }
+
+[features]
+persistent-backend = ["sled"]
+
+[dev-dependencies]
+tokio = { workspace = true }
+tempfile = "3"

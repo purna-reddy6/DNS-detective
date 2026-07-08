@@ -1,0 +1,24 @@
+[package]
+name = "dns-resolver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+dns-wire = { workspace = true }
+dns-cache = { workspace = true }
+dns-dnssec = { workspace = true }
+dns-config = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+rand = { workspace = true }
+async-trait = { workspace = true }
+futures = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+core_affinity = "0.8"
+
+[dev-dependencies]
+tokio = { workspace = true }

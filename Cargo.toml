@@ -1,0 +1,48 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wire",
+    "crates/cache",
+    "crates/zonedb",
+    "crates/resolver",
+    "crates/dnssec",
+    "crates/transport",
+    "crates/telemetry",
+    "crates/config",
+    "bin/resolverd",
+    "bin/authorityd",
+]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["DNS Detective Project"]
+
+[workspace.dependencies]
+dns-wire = { path = "crates/wire" }
+dns-cache = { path = "crates/cache" }
+dns-zonedb = { path = "crates/zonedb" }
+dns-resolver = { path = "crates/resolver" }
+dns-dnssec = { path = "crates/dnssec" }
+dns-transport = { path = "crates/transport" }
+dns-telemetry = { path = "crates/telemetry" }
+dns-config = { path = "crates/config" }
+
+tokio = { version = "1", features = ["full"] }
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+bytes = "1"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+async-trait = "0.1"
+clap = { version = "4", features = ["derive"] }
+socket2 = { version = "0.5", features = ["all"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "unwind"

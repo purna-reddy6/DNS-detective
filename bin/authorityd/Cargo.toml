@@ -1,0 +1,27 @@
+[package]
+name = "authorityd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "authorityd"
+path = "src/main.rs"
+
+[dependencies]
+dns-wire = { workspace = true }
+dns-zonedb = { workspace = true }
+dns-dnssec = { workspace = true }
+dns-transport = { workspace = true }
+dns-telemetry = { workspace = true }
+dns-config = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_yaml = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
