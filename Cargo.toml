@@ -11,6 +11,8 @@ members = [
     "crates/config",
     "bin/resolverd",
     "bin/authorityd",
+    "tests/rfc_compliance",
+    "tests/differential",
 ]
 exclude = ["fuzz"]
 

@@ -1,0 +1,13 @@
+[package]
+name = "differential-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+dns-wire = { workspace = true }
+dns-resolver = { workspace = true }
+dns-cache = { workspace = true }
+tokio = { workspace = true }
