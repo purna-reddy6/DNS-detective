@@ -42,14 +42,24 @@ struct Args {
     doh_port: u16,
     #[arg(long, default_value_t = 8854)]
     doq_port: u16,
+
+    /// Port for the Prometheus /metrics endpoint.
+    #[arg(long, default_value_t = 9153)]
+    metrics_port: u16,
 }
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
-    tracing_subscriber::fmt::init();
+    dns_telemetry::init_tracing();
     dns_transport::ensure_crypto_provider();
     let args = Args::parse();
     let addr = format!("{}:{}", args.bind, args.port);
+
+    let metrics_handle = dns_telemetry::install_recorder();
+    let metrics_addr = format!("{}:{}", args.bind, args.metrics_port);
+    let metrics_listener = TcpListener::bind(&metrics_addr).await?;
+    info!(addr = %metrics_addr, "resolverd listening (metrics)");
+    tokio::spawn(dns_telemetry::serve_metrics(metrics_listener, metrics_handle));
 
     let udp_sock = Arc::new(UdpSocket::bind(&addr).await?);
     let tcp_listener = TcpListener::bind(&addr).await?;

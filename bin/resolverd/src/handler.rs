@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use async_trait::async_trait;
 use dns_resolver::{resolve, ResolverContext};
 use dns_transport::{ClientContext, QueryHandler};
@@ -12,12 +14,41 @@ pub struct ResolverQueryHandler {
     pub ctx: ResolverContext,
 }
 
+fn rcode_name(code: u8) -> &'static str {
+    match code {
+        rcode::NOERROR => "NOERROR",
+        rcode::FORMERR => "FORMERR",
+        rcode::SERVFAIL => "SERVFAIL",
+        rcode::NXDOMAIN => "NXDOMAIN",
+        rcode::NOTIMP => "NOTIMP",
+        rcode::REFUSED => "REFUSED",
+        _ => "OTHER",
+    }
+}
+
+fn transport_name(kind: dns_transport::TransportKind) -> &'static str {
+    use dns_transport::TransportKind::*;
+    match kind {
+        Udp => "udp",
+        Tcp => "tcp",
+        Dot => "dot",
+        Doh => "doh",
+        Doq => "doq",
+    }
+}
+
 #[async_trait]
 impl QueryHandler for ResolverQueryHandler {
-    async fn handle(&self, query: Vec<u8>, _ctx: ClientContext) -> Vec<u8> {
+    async fn handle(&self, query: Vec<u8>, ctx: ClientContext) -> Vec<u8> {
+        let started = Instant::now();
+        let transport = transport_name(ctx.transport);
+
         let msg = match Message::decode(&query) {
             Ok(m) => m,
-            Err(_) => return Vec::new(),
+            Err(_) => {
+                dns_telemetry::record_error("codec_error");
+                return Vec::new();
+            }
         };
         let Some(question) = msg.questions.first() else {
             let header = Header {
@@ -31,6 +62,7 @@ impl QueryHandler for ResolverQueryHandler {
             };
             let mut out = Vec::new();
             header.encode(&mut out);
+            dns_telemetry::record_query(transport, rcode_name(rcode::FORMERR), started.elapsed());
             return out;
         };
         let qname = question.qname.to_string();
@@ -46,8 +78,10 @@ impl QueryHandler for ResolverQueryHandler {
         };
 
         let mut out = Vec::new();
+        let response_rcode;
         match resolve(&self.ctx, &qname, qtype).await {
             Ok(outcome) => {
+                response_rcode = outcome.rcode;
                 let header = Header {
                     rcode: outcome.rcode,
                     ancount: outcome.answers.len() as u16,
@@ -63,7 +97,16 @@ impl QueryHandler for ResolverQueryHandler {
                     r.encode(&mut out);
                 }
             }
-            Err(_) => {
+            Err(e) => {
+                response_rcode = rcode::SERVFAIL;
+                dns_telemetry::record_error(match e {
+                    dns_resolver::ResolverError::MaxRecursionExceeded => "max_recursion",
+                    dns_resolver::ResolverError::ServerUnreachable => "server_unreachable",
+                    dns_resolver::ResolverError::LoopDetected => "loop_detected",
+                    dns_resolver::ResolverError::Codec(_) => "codec_error",
+                    dns_resolver::ResolverError::Transport(_) => "transport_error",
+                    dns_resolver::ResolverError::Cache(_) => "cache_error",
+                });
                 let header = Header {
                     rcode: rcode::SERVFAIL,
                     ..header_base
@@ -72,6 +115,7 @@ impl QueryHandler for ResolverQueryHandler {
                 question.encode(&mut out);
             }
         }
+        dns_telemetry::record_query(transport, rcode_name(response_rcode), started.elapsed());
         out
     }
 }
