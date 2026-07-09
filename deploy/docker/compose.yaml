@@ -1,0 +1,63 @@
+# Local integration smoke test (Blueprint Section 17): brings up
+# resolverd + authorityd + Prometheus + Grafana on high, non-conflicting
+# ports. Run from the repository root:
+#   docker compose -f deploy/docker/compose.yaml up --build
+#
+# Then: dig @localhost -p 15353 www.example.com A   (via authorityd, once
+# resolverd/authorityd are wired to talk to each other -- currently each
+# runs standalone; resolverd does live internet iterative resolution,
+# authorityd serves deploy/zones/example.com.zone).
+services:
+  resolverd:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/resolverd.Dockerfile
+    ports:
+      - "15353:53/udp"
+      - "15353:53/tcp"
+      - "9153:9153"
+    command: ["--bind", "0.0.0.0", "--port", "53", "--metrics-port", "9153"]
+
+  authorityd:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/authorityd.Dockerfile
+    ports:
+      - "15354:53/udp"
+      - "15354:53/tcp"
+      - "9154:9154"
+    command:
+      [
+        "--bind", "0.0.0.0",
+        "--port", "53",
+        "--origin", "example.com",
+        "--zone-file", "/etc/dns-detective/zones/example.com.zone",
+        "--metrics-port", "9154",
+      ]
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - resolverd
+      - authorityd
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    volumes:
+      - ../observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - prometheus

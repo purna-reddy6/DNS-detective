@@ -1,0 +1,44 @@
+# Headless Service giving each authorityd StatefulSet pod a stable DNS
+# name (authorityd-0.authorityd.dns-detective.svc.cluster.local, etc.),
+# which is what the replication topology's --secondary-of addresses
+# above depend on. Manifest only -- no cluster available here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authorityd
+  namespace: dns-detective
+spec:
+  clusterIP: None
+  selector:
+    app: authorityd
+  ports:
+    - name: dns-udp
+      port: 53
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      protocol: TCP
+    - name: metrics
+      port: 9154
+---
+# ClusterIP Service in front of every resolverd DaemonSet pod, for
+# in-cluster clients that don't need per-node Anycast-style routing
+# (external/edge routing to resolverd is the BGP Anycast path in
+# deploy/bgp/, not this Service).
+apiVersion: v1
+kind: Service
+metadata:
+  name: resolverd
+  namespace: dns-detective
+spec:
+  selector:
+    app: resolverd
+  ports:
+    - name: dns-udp
+      port: 53
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      protocol: TCP
+    - name: metrics
+      port: 9153

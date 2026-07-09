@@ -1,0 +1,52 @@
+# DaemonSet: one resolverd instance per node (Blueprint Section 17:
+# "the cluster uses DaemonSets to run instances of the DNS engine across
+# all physical worker nodes"). Manifest only -- no Kubernetes cluster is
+# available in this environment to apply/verify it against.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: resolverd
+  namespace: dns-detective
+  labels:
+    app: resolverd
+spec:
+  selector:
+    matchLabels:
+      app: resolverd
+  template:
+    metadata:
+      labels:
+        app: resolverd
+    spec:
+      hostNetwork: true
+      containers:
+        - name: resolverd
+          image: dns-detective/resolverd:latest
+          args: ["--bind", "0.0.0.0", "--port", "53", "--metrics-port", "9153"]
+          ports:
+            - containerPort: 53
+              protocol: UDP
+            - containerPort: 53
+              protocol: TCP
+            - containerPort: 9153
+              name: metrics
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "256Mi"
+            limits:
+              cpu: "2"
+              memory: "1Gi"
+          readinessProbe:
+            tcpSocket:
+              port: 53
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 53
+            initialDelaySeconds: 5
+            periodSeconds: 15
+      tolerations:
+        - operator: Exists
+          effect: NoSchedule

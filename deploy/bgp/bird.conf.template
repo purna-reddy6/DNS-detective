@@ -1,0 +1,36 @@
+# BIRD BGP daemon config template (Blueprint Section 14/17): each
+# physical DNS server node advertises the *same* Anycast IP block to
+# upstream routers, which steer clients to the topologically closest node.
+# Config-only -- there is no BGP peer/router available to actually run
+# this against in this environment. Replace the bracketed placeholders
+# before use on real infrastructure.
+
+router id <NODE_LOOPBACK_IP>;  # e.g. 10.0.0.1, unique per node
+
+protocol device {
+}
+
+protocol direct {
+    interface "lo";  # advertise the Anycast IP bound to loopback
+}
+
+# The Anycast IP block this node (and every other DNS-serving node)
+# advertises identically.
+protocol static anycast_routes {
+    route <ANYCAST_IP>/32 via "lo";
+}
+
+protocol bgp upstream {
+    local as <LOCAL_ASN>;
+    neighbor <UPSTREAM_ROUTER_IP> as <UPSTREAM_ASN>;
+    ipv4 {
+        import none;
+        export where proto = "anycast_routes";
+    };
+    # If this node's resolverd/authorityd health check fails, an
+    # operator (or a health-check hook script driving `birdc disable`)
+    # tears down this peering session, and upstream routers converge
+    # away from this node automatically -- no client-visible outage
+    # (Blueprint Section 17: "if a server node fails... upstream routers
+    # automatically steer traffic to alternative active nodes").
+}

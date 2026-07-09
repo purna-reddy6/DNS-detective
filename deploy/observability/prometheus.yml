@@ -1,0 +1,22 @@
+# Prometheus scrape config (Blueprint Section 17): "a central Prometheus
+# server scrapes these metrics". Points at the resolverd/authorityd
+# containers' /metrics endpoints as they're named in deploy/docker/compose.yaml.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - "alerts.yml"
+
+scrape_configs:
+  - job_name: "resolverd"
+    static_configs:
+      - targets: ["resolverd:9153"]
+  - job_name: "authorityd"
+    static_configs:
+      - targets: ["authorityd:9154"]

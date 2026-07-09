@@ -1,0 +1,25 @@
+# ExaBGP config template, an alternative to BIRD (Blueprint Section 17
+# names both) for the same Anycast-advertisement role. Config-only --
+# no BGP peer available in this environment to run this against.
+
+neighbor <UPSTREAM_ROUTER_IP> {
+    router-id <NODE_LOOPBACK_IP>;
+    local-address <NODE_LOOPBACK_IP>;
+    local-as <LOCAL_ASN>;
+    peer-as <UPSTREAM_ASN>;
+
+    family {
+        ipv4 unicast;
+    }
+
+    static {
+        # The same Anycast IP every DNS-serving node advertises.
+        route <ANYCAST_IP>/32 next-hop self;
+    }
+
+    # A health-check script (cron or a systemd timer polling resolverd's
+    # /metrics or a plain `dig` liveness query) would call
+    # `exabgpcli neighbor <UPSTREAM_ROUTER_IP> withdraw route <ANYCAST_IP>/32`
+    # to pull this node out of rotation the moment it's unhealthy, and
+    # re-announce it once healthy again.
+}

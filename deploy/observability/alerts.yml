@@ -1,0 +1,29 @@
+# Example Prometheus alerting rules against the metrics dns-telemetry
+# exports (Blueprint Section 17's observability stack diagram: "custom
+# alert rules").
+groups:
+  - name: dns-detective
+    rules:
+      - alert: HighServfailRate
+        expr: sum(rate(dns_queries_total{rcode="SERVFAIL"}[5m])) / sum(rate(dns_queries_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of DNS queries are returning SERVFAIL"
+
+      - alert: HighQueryLatencyP99
+        expr: histogram_quantile(0.99, sum(rate(dns_response_latency_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p99 DNS response latency exceeds 500ms"
+
+      - alert: NoQueriesReceived
+        expr: sum(rate(dns_queries_total[5m])) == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No DNS queries observed in the last 10 minutes -- possible outage"

@@ -1,0 +1,51 @@
+# StatefulSet: authorityd instances (primary + secondaries, Blueprint
+# Phase 11) benefit from stable network identities for the NOTIFY/AXFR/
+# IXFR replication topology, unlike resolverd's identical, stateless
+# per-node DaemonSet replicas. Manifest only -- no cluster available here.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: authorityd
+  namespace: dns-detective
+spec:
+  serviceName: authorityd
+  replicas: 3
+  selector:
+    matchLabels:
+      app: authorityd
+  template:
+    metadata:
+      labels:
+        app: authorityd
+    spec:
+      containers:
+        - name: authorityd
+          image: dns-detective/authorityd:latest
+          args:
+            - "--bind"
+            - "0.0.0.0"
+            - "--port"
+            - "53"
+            - "--origin"
+            - "example.com"
+            - "--zone-file"
+            - "/etc/dns-detective/zones/example.com.zone"
+            - "--metrics-port"
+            - "9154"
+            # authorityd-1/-2 (secondaries) would additionally pass
+            # --secondary-of authorityd-0.authorityd.dns-detective.svc:53,
+            # relying on the StatefulSet's stable per-pod DNS name.
+          ports:
+            - containerPort: 53
+              protocol: UDP
+            - containerPort: 53
+              protocol: TCP
+            - containerPort: 9154
+              name: metrics
+          volumeMounts:
+            - name: zones
+              mountPath: /etc/dns-detective/zones
+      volumes:
+        - name: zones
+          configMap:
+            name: dns-detective-zones
