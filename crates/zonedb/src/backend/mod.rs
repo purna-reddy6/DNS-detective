@@ -39,4 +39,7 @@ pub trait ZoneBackend: Send + Sync {
     fn apply_changes(&self, changes: Vec<ZoneChange>) -> Result<u32, DbError>;
     fn load_zone_file(&self, path: &str) -> Result<(), DbError>;
     fn all_records(&self) -> Vec<OwnedRecord>;
+    /// Atomically replaces the entire zone content (used when a secondary
+    /// applies a full-zone AXFR response, Blueprint Phase 11).
+    fn replace_all(&self, records: Vec<OwnedRecord>);
 }

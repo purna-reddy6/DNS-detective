@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[lib]
+name = "authorityd_lib"
+path = "src/lib.rs"
+
 [[bin]]
 name = "authorityd"
 path = "src/main.rs"
@@ -23,6 +27,12 @@ clap = { workspace = true }
 serde = { workspace = true }
 serde_yaml = { workspace = true }
 async-trait = { workspace = true }
+parking_lot = "0.12"
+rand = { workspace = true }
+tokio-util = { version = "0.7", features = ["codec"] }
+bytes = { workspace = true }
+futures = "0.3"
 
 [dev-dependencies]
 tokio = { workspace = true }
+smallvec = "1"

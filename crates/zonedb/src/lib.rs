@@ -16,5 +16,5 @@ pub use backend::{memory::MemoryZoneBackend, DbError, LookupStatus, ZoneBackend}
 pub use dynamic_update::{verify_tsig_mac, TsigKey, ZoneChange};
 pub use journal::Journal;
 pub use radix::RadixDb;
-pub use xfr::{produce_axfr, IxfrDelta, IxfrHistory};
+pub use xfr::{produce_axfr, produce_ixfr, parse_xfr_response, IxfrDelta, IxfrHistory, XfrResponseKind};
 pub use zonefile::{parse_zone_file, parse_zone_str, ParsedZone, ZoneFileError};

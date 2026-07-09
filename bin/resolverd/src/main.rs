@@ -68,7 +68,15 @@ async fn main() -> std::io::Result<()> {
     let cache = Arc::new(SegmentedCache::new(16, 4096, 256 * 1024 * 1024));
     cache.spawn_sweeper(std::time::Duration::from_secs(5));
     let resolver_ctx = ResolverContext::new(cache);
-    let handler: Arc<dyn dns_transport::QueryHandler> = Arc::new(ResolverQueryHandler { ctx: resolver_ctx });
+    let inner_handler: Arc<dyn dns_transport::QueryHandler> = Arc::new(ResolverQueryHandler { ctx: resolver_ctx });
+    // Response Rate Limiting (Blueprint Section 8/18): 1000 responses/sec
+    // per {client /24 (v4) or /64 (v6) subnet, query type}, matching the
+    // Section 18 config schema's default `queries_per_second_threshold`.
+    let limiter = Arc::new(dns_transport::RateLimiter::new(1000, 24, 64));
+    let handler: Arc<dyn dns_transport::QueryHandler> = Arc::new(dns_transport::RateLimitedHandler {
+        inner: inner_handler,
+        limiter,
+    });
 
     let mut tasks: Vec<tokio::task::JoinHandle<std::io::Result<()>>> = Vec::new();
     tasks.push(tokio::spawn(serve_udp(udp_sock, handler.clone())));

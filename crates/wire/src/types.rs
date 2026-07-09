@@ -58,5 +58,7 @@ pub mod qtype {
 
 pub mod qclass {
     pub const IN: u16 = 1;
+    /// RFC 2136 dynamic-update delete-specific-RR sentinel class.
+    pub const NONE: u16 = 254;
     pub const ANY: u16 = 255;
 }

@@ -81,6 +81,10 @@ impl ZoneBackend for MemoryZoneBackend {
     fn all_records(&self) -> Vec<OwnedRecord> {
         self.db.load().all_records()
     }
+
+    fn replace_all(&self, records: Vec<OwnedRecord>) {
+        self.db.store(Arc::new(RadixDb::from_records(records)));
+    }
 }
 
 #[cfg(test)]

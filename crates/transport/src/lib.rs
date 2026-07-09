@@ -7,17 +7,23 @@
 //! server (Phase 4) without duplication.
 
 pub mod backoff;
+pub mod cookies;
 pub mod doh;
 pub mod doq;
 pub mod dot;
 pub mod error;
 pub mod handler;
+pub mod platform;
+pub mod rrl;
+pub mod sharded;
 pub mod tcp;
 pub mod udp;
 pub mod upstream;
 
 pub use error::TransportError;
 pub use handler::{ClientContext, QueryHandler, StubHandler, TransportKind};
+pub use rrl::{RateLimitedHandler, RateLimiter};
+pub use sharded::bind_reuseport_udp;
 pub use upstream::{QueryOptions, UpstreamClient};
 
 /// Ensures a `rustls` crypto provider is installed process-wide before any
