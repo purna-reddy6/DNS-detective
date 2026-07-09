@@ -1,0 +1,55 @@
+# Local development copy of the Blueprint Section 18 config schema, with
+# every port shifted to an unprivileged value so `resolverd`/`authorityd`
+# can run without root — the exact ports used throughout this project's
+# manual verification steps (see PROGRESS.md).
+#
+# This file documents the schema `dns-config::ServerConfig` deserializes;
+# resolverd/authorityd currently take their settings via CLI flags rather
+# than loading this file directly (see each binary's --help). Wiring a
+# --config flag that loads this schema and derives the equivalent CLI
+# behavior is a natural follow-up, not yet done.
+
+server:
+  listen_addresses:
+    - 127.0.0.1
+  ports:
+    udp: 15353
+    tcp: 15353
+    dot: 8853
+    doh: 8443
+    doq: 8854
+  concurrency:
+    thread_per_core: true
+    io_uring_entries: 4096
+    numa_nodes_binding: true
+
+cache:
+  algorithm: "2q"
+  max_memory_bytes: 268435456  # 256 MB, small enough for a laptop dev run
+  positive_ttl_cap: 86400
+  negative_ttl_cap: 10800
+  prefetch_threshold_percent: 10
+
+security:
+  dns_cookies:
+    enabled: true
+    secret_key_rotation_seconds: 86400
+  entropy_randomization:
+    source_port_randomization: true
+    txid_randomization: true
+    case_randomization_0x20: true
+  rate_limiting:
+    enabled: true
+    queries_per_second_threshold: 1000
+    subnet_ipv4_mask: 24
+    subnet_ipv6_mask: 64
+
+dnssec:
+  validation: strict
+  trust_anchors:
+    - zone: "."
+      key_type: KSK
+      algorithm: 13  # ECDSAP256SHA256
+      public_key: ""  # intentionally blank -- see dns-dnssec::trust_anchor's
+                       # "no compiled-in trust anchor" rationale; supply real
+                       # key material here for an actual deployment.
