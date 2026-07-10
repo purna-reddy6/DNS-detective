@@ -2,14 +2,9 @@
 
 A production-grade, encrypted, distributed DNS infrastructure built from
 scratch in Rust — a recursive resolver, an authoritative server, a custom
-wire-format parser, a 2Q cache, DNSSEC, and DNS-over-TLS/HTTPS/QUIC —
-implemented end-to-end from the plan in `Advanced DNS Infrastructure
-Blueprint.pdf`.
+wire-format parser, a 2Q cache, DNSSEC, and DNS-over-TLS/HTTPS/QUIC.
 
-For the full, phase-by-phase build log (what was built, why, the design
-decisions made, and the actual commands used to verify each piece), see
-**[`PROGRESS.md`](./PROGRESS.md)**. This README is the practical "how do I
-run it" guide.
+This README is the practical "how do I run it" guide.
 
 ## What this project actually is
 
