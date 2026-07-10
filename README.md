@@ -295,12 +295,3 @@ tests/         # RFC-compliance and differential test suites
 fuzz/          # cargo-fuzz target for the wire parser
 ```
 
-## Further reading
-
-- **`PROGRESS.md`** — the full build log: every phase, every design
-  decision, every verification command actually run, and what's honestly
-  scaffolded vs. fully working.
-- **`CHAT_HISTORY.md`** — the conversation this project was built through,
-  end to end.
-- **`Advanced DNS Infrastructure Blueprint.pdf`** — the original 51-page
-  spec this project implements.
